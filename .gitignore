@@ -6,3 +6,6 @@ node_modules
 *.log
 tests/out
 evals/out
+
+.vercel
+.env*
