@@ -1,0 +1,29 @@
+{
+  "name": "anchorline-pilot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3700",
+    "build": "next build",
+    "start": "next start",
+    "schema": "node --env-file=.env scripts/apply-schema.mjs",
+    "test": "node --test tests/*.test.js",
+    "evals": "node --env-file=.env scripts/evals.mjs",
+    "harness": "node --env-file=.env scripts/harness.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "fast-xml-parser": "^5.12.1",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.2",
+    "next": "^16.5.1",
+    "nodemailer": "^10.6.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
