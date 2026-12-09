@@ -9,6 +9,11 @@ import { SOURCE_NAMES } from '@/lib/news';
 import { nudge } from '@/lib/heartbeat';
 import { money, pct, cls, when, whenIST, shortReason } from '@/lib/fmt';
 import EquityChart from '../EquityChart';
+import PageHead from '../PageHead';
+import Funnel from '../Funnel';
+import Checks from '../Checks';
+
+const OUTCOME = { traded: ['bought', 'ok'], shadow: ['would buy', 'blue'], watch: ['watching', 'amber'], rejected: ['passed', 'grey'] };
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Investment desk · Anchorline pilot' };
@@ -25,26 +30,32 @@ export default async function Karthik() {
   const totalCost = costs.reduce((a, c) => a + c.cost, 0);
   return (
     <>
-      <h1>Investment desk</h1>
-      <p className="sub">For Karthik: the full record. Every trade, why it was made, the news behind it, what it cost to run, and what the system learned.</p>
-      {s.live.error && <div className="banner">Broker unreachable right now ({s.live.error.slice(0, 120)}). Records below are from the database.</div>}
-      {rules.paused && <div className="banner">New trades are paused by your email. Exits (stop-loss, target, time limit) keep running.</div>}
+      <PageHead eyebrow="For Karthik · investment desk" title="The full record" sub="Every trade, why it was made and the news behind it, what it cost to run each day, your emails and rule changes, and what the system learned." />
+      <div className="page">
 
       <div className="tiles">
-        <div className="tile"><div className="k">Portfolio</div><div className="v">{money(s.equity)}</div><div className={`n ${cls(s.pnl)}`}>{pct(s.retPct)} · S&amp;P {pct(s.spyPct)}</div></div>
+        <div className="tile lead"><div className="k">Portfolio</div><div className="v">{money(s.equity)}</div><div className={`n ${cls(s.pnl)}`}>{pct(s.retPct)} · S&amp;P {pct(s.spyPct)}</div></div>
         <div className="tile"><div className="k">Completed trades</div><div className="v">{s.completed}<span className="muted"> / 20</span></div><div className="n">{s.open} open · win rate {s.winRate === null ? '—' : `${s.winRate.toFixed(0)}%`}</div></div>
         <div className="tile"><div className="k">Realised P&amp;L</div><div className={`v ${cls(s.realized)}`}>{money(s.realized, 2)}</div><div className="n">avg vs S&amp;P per trade {pct(s.avgExcess)}</div></div>
         <div className="tile"><div className="k">Running cost</div><div className="v">{money(totalCost, 2)}</div><div className="n">model calls, all days · other services $0</div></div>
       </div>
+      {s.live.error && <div className="banner">Broker unreachable right now ({s.live.error.slice(0, 120)}). Records below are from the database.</div>}
+      {rules.paused && <div className="banner">New trades are paused by your email. Exits (stop-loss, target, time limit) keep running.</div>}
 
       <h2>Rules held</h2>
-      <div className="tablewrap"><table><tbody>{checks.map((c) => <tr key={c.name}><td style={{ width: 110 }}><span className={`pill ${c.pending ? 'grey' : c.ok ? '' : 'red'}`}>{c.pending ? 'in progress' : c.ok ? 'held' : 'BREACHED'}</span></td><td><b>{c.name}</b></td><td className="muted">{c.detail}</td></tr>)}</tbody></table></div>
+      <p className="lede">The committee's hard limits, checked against the live account.</p>
+      <Checks checks={checks} />
 
       <h2>Portfolio vs S&amp;P 500</h2>
       <div className="card"><EquityChart points={s.series.map((p) => ({ at: p.at, equity: p.equity, spy: p.spy }))} /></div>
 
+      <h2>From news to trades</h2>
+      <p className="lede">What the system read and how much of it survived each check. The decision log at the bottom has the reason for every item.</p>
+      <div className="card"><Funnel /></div>
+
       <h2>Every trade ({s.trades.length})</h2>
-      {s.trades.length === 0 ? <p className="muted">No trades yet. Trading starts on the first pilot day, only on news that clears every check (see the decision log below).</p> : (
+      <p className="lede">Each one with the written reason, the news link that triggered it, and how it ended.</p>
+      {s.trades.length === 0 ? <div className="card"><div className="empty">No trades yet. Trading starts on the first pilot day,<br />only on news that clears every check (see the decision log below).</div></div> : (
         <div className="tablewrap"><table>
           <thead><tr><th>Stock</th><th>Status</th><th>Bought</th><th className="num">Size</th><th>Sold / sell by</th><th className="num">Result</th><th>Why (and the news)</th></tr></thead>
           <tbody>{s.trades.map((t) => {
@@ -52,7 +63,7 @@ export default async function Karthik() {
             const live = t.status === 'open' && p ? p.pnlPct : null;
             return (
               <tr key={t.id}>
-                <td><b>{t.symbol}</b><div className="muted">{t.event_type.replace(/_/g, ' ')}</div></td>
+                <td><span className="sym">{t.symbol}</span><div className="muted">{t.event_type.replace(/_/g, ' ')}</div></td>
                 <td><span className={`pill ${STATUS[t.status]?.[1] ?? 'grey'}`}>{STATUS[t.status]?.[0] ?? t.status}</span></td>
                 <td>{t.entry_price ? `${t.qty} @ $${t.entry_price.toFixed(2)}` : `${t.qty} (order)`}<div className="muted">{when(t.entry_at || t.created_at)}</div></td>
                 <td className="num">{t.weight_pct}%<div className="muted">score {t.score}</div></td>
@@ -76,7 +87,7 @@ export default async function Karthik() {
           <h2>What the system learned</h2>
           <div className="tablewrap"><table>
             <thead><tr><th>Source / event</th><th className="num">Trust now</th><th className="num">Started</th><th className="num">Trades</th></tr></thead>
-            <tbody>{trust.map((r) => <tr key={r.key}><td>{r.key.startsWith('source:') ? SOURCE_NAMES[r.key.slice(7)] || r.key : `event: ${r.key.slice(6).replace(/_/g, ' ')}`}</td><td className={`num ${cls(r.trust - r.prior)}`}>{r.trust.toFixed(2)}</td><td className="num">{r.prior.toFixed(2)}</td><td className="num">{r.n}</td></tr>)}</tbody>
+            <tbody>{trust.map((r) => <tr key={r.key}><td>{r.key.startsWith('source:') ? SOURCE_NAMES[r.key.slice(7)] || r.key : `event: ${r.key.slice(6).replace(/_/g, ' ')}`}</td><td className={`num ${cls(r.trust - r.prior)}`}>{r.trust.toFixed(2)}<div className="meter" title={`now ${r.trust.toFixed(2)}, started ${r.prior.toFixed(2)}`}><div style={{ width: `${r.trust * 100}%` }} /><i style={{ left: `${r.prior * 100}%` }} /></div></td><td className="num">{r.prior.toFixed(2)}</td><td className="num">{r.n}</td></tr>)}</tbody>
           </table></div>
           <p className="muted">After each trade closes, its return against the S&amp;P 500 over the same days updates the trust of its source and event type. A source that keeps leading the system wrong counts for less in every later score.</p>
         </div>
@@ -109,8 +120,8 @@ export default async function Karthik() {
       <h2>Decision log (latest 80, including everything rejected)</h2>
       <div className="tablewrap"><table>
         <thead><tr><th>When</th><th>Stock</th><th>Outcome</th><th>Why</th></tr></thead>
-        <tbody>{decisions.length ? decisions.map((d) => <tr key={d.id}><td>{when(d.created_at)}</td><td><b>{d.symbol}</b><div className="muted">{SOURCE_NAMES[d.source] || d.source}</div></td>
-          <td><span className={`pill ${d.outcome === 'traded' ? '' : 'grey'}`}>{d.shadow && d.outcome !== 'shadow' ? `${d.outcome} (pre-pilot)` : d.outcome}</span><div className="muted">{d.stage}{d.score !== null ? ` · ${Number(d.score).toFixed(2)}/${Number(d.threshold).toFixed(2)}` : ''}</div></td>
+        <tbody>{decisions.length ? decisions.map((d) => <tr key={d.id}><td>{when(d.created_at)}</td><td><span className="sym">{d.symbol}</span><div className="muted">{SOURCE_NAMES[d.source] || d.source}</div></td>
+          <td><span className={`pill ${OUTCOME[d.outcome]?.[1] || 'grey'}`}>{OUTCOME[d.outcome]?.[0] || d.outcome}</span>{d.shadow && d.outcome !== 'shadow' && <div className="muted">practice mode</div>}<div className="muted">{d.stage}{d.score !== null ? ` · ${Number(d.score).toFixed(2)}/${Number(d.threshold).toFixed(2)}` : ''}</div></td>
           <td className="reason">{d.reason}{d.url && <div><a href={d.url} target="_blank" rel="noreferrer">{String(d.headline).slice(0, 100)}</a></div>}</td></tr>) : <tr><td colSpan={4} className="muted">Nothing decided yet.</td></tr>}</tbody>
       </table></div>
 
@@ -119,6 +130,7 @@ export default async function Karthik() {
         <p style={{ margin: 0 }}>Last check: <b>{when(h.lastTick)}</b> ({whenIST(h.lastTick)}) · last news fetch {when(h.lastNews)} · errors in the last 24 h: {h.errors.length}</p>
         {h.errors.length > 0 && <ul className="muted">{h.errors.map((e, i) => <li key={i}>{when(e.at)} {e.kind}: {e.message}</li>)}</ul>}
         <details><summary>Activity log</summary><ul className="muted">{h.events.map((e, i) => <li key={i}>{when(e.at)} [{e.level}] {e.kind}: {e.message}</li>)}</ul></details>
+      </div>
       </div>
     </>
   );

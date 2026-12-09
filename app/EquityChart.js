@@ -7,7 +7,7 @@ const W = 760, H = 240, PL = 44, PR = 70, PT = 12, PB = 26;
 export default function EquityChart({ points, scale = 1, label = 'Portfolio' }) {
   const [hover, setHover] = useState(null);
   const pts = points.filter((p) => p.equity);
-  if (pts.length < 2) return <p className="muted">The chart starts once the pilot has a few price snapshots (every 15 minutes in US hours).</p>;
+  if (pts.length < 2) return <div className="empty">The chart fills in once the pilot has a few price snapshots<br />(every 15 minutes in US hours).</div>;
   const e0 = pts[0].equity, s0 = pts.find((p) => p.spy)?.spy;
   const rows = pts.map((p, i) => ({ i, at: p.at, a: (p.equity / e0) * 100, b: s0 && p.spy ? (p.spy / s0) * 100 : null, value: p.equity * scale }));
   const vals = rows.flatMap((r) => [r.a, r.b]).filter((v) => v !== null);
