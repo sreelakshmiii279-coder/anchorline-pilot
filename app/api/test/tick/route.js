@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 export async function POST(req) {
   if (!isTest(req)) return fail(401, 'unauthorized');
-  let force = false;
-  try { force = !!(await req.json())?.force; } catch {}
-  return json({ ok: true, ...(await tick({ force, budgetMs: 200_000 })) });
+  let b = {};
+  try { b = (await req.json()) || {}; } catch {}
+  return json({ ok: true, ...(await tick({ force: !!b.force, shadowDecide: !!b.shadowDecide, budgetMs: 200_000 })) });
 }
